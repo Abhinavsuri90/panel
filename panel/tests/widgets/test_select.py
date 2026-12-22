@@ -7,7 +7,8 @@ from panel.pane import panel
 from panel.tests.util import mpl_available
 from panel.widgets import (
     AutocompleteInput, ColorMap, CrossSelector, DiscreteSlider, MultiChoice,
-    MultiSelect, NestedSelect, Select, ToggleGroup,
+    MultiSelect, NestedSelect, RadioBoxGroup, RadioButtonGroup, Select,
+    ToggleGroup,
 )
 
 
@@ -345,6 +346,44 @@ def test_select_non_hashable_options(widget, document, comm):
     select.options = opts
     assert select.value is ('' if select._allows_none else opts['1'])
     assert widget.value == (str(opts['1']) if select._allows_values else '')
+
+AMBIGUOUS_OPTIONS = [
+    {'2024': pd.DataFrame({'a': [1, 2]}), '2025': pd.DataFrame({'a': [3, 4]})},
+    {'2024': np.array([1, 2]), '2025': np.array([3, 4])},
+]
+
+@pytest.mark.parametrize('options', AMBIGUOUS_OPTIONS, ids=['DataFrame', 'array'])
+def test_select_ambiguous_options(options, document, comm):
+    first, second = options.values()
+    select = Select(options=options)
+
+    model = select.get_root(document, comm=comm)
+
+    assert select.value is first
+    assert model.value == str(first)
+
+    select.value = second
+    assert model.value == str(second)
+
+    select._process_events({'value': str(first)})
+    assert select.value is first
+
+@pytest.mark.parametrize('widget', [RadioBoxGroup, RadioButtonGroup])
+@pytest.mark.parametrize('options', AMBIGUOUS_OPTIONS, ids=['DataFrame', 'array'])
+def test_radio_group_ambiguous_options(widget, options, document, comm):
+    first, second = options.values()
+    group = widget(options=options)
+
+    model = group.get_root(document, comm=comm)
+
+    assert group.value is first
+    assert model.active == 0
+
+    group.value = second
+    assert model.active == 1
+
+    group._process_events({'active': 0})
+    assert group.value is first
 
 def test_select_mutables(document, comm):
     opts = {'A': [1,2,3], 'B': [2,4,6], 'C': dict(a=1,b=2)}
