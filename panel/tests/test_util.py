@@ -7,6 +7,7 @@ import urllib.parse as urlparse
 
 from collections import OrderedDict
 from concurrent.futures import ThreadPoolExecutor
+from decimal import Decimal
 from importlib import import_module
 from textwrap import dedent
 from types import SimpleNamespace
@@ -490,6 +491,52 @@ def test_edit_readonly_overlapping_blocks_exit_out_of_order():
     assert (obj.frozen, obj.fixed) == (10, 20)
     assert obj.param.frozen.constant
     assert obj.param.fixed.readonly
+
+
+@pytest.mark.parametrize('obj, expected', [
+    (Decimal('1.5'), 1.5),
+    ([Decimal('1.5'), 2, None, 'a'], [1.5, 2, None, 'a']),
+    ((1, Decimal('1.5')), (1, 1.5)),
+    ({'a': {'b': [{'c': Decimal('1.5')}]}, 'd': 1}, {'a': {'b': [{'c': 1.5}]}, 'd': 1}),
+    ({'a': np.array([Decimal('1.5')], dtype=object)}, {'a': np.array([1.5])}),
+])
+def test_decimals_to_floats(obj, expected):
+    result = util.decimals_to_floats(obj)
+
+    assert result == expected
+    assert repr(result) == repr(expected)
+
+
+@pytest.mark.parametrize('values, expected, dtype', [
+    ([Decimal('1.5'), Decimal('NaN')], [1.5, float('nan')], 'float64'),
+    ([[Decimal('1.5'), Decimal('2')], [Decimal('3'), Decimal('4')]], [[1.5, 2.0], [3.0, 4.0]], 'float64'),
+    ([Decimal('1.5'), None], [1.5, None], 'object'),
+    ([[Decimal('1.5'), 'a'], [None, Decimal('4')]], [[1.5, 'a'], [None, 4.0]], 'object'),
+])
+def test_decimals_to_floats_array(values, expected, dtype):
+    array = np.array(values, dtype=object)
+
+    result = util.decimals_to_floats(array)
+
+    assert result.dtype == dtype
+    # Comparing the text also tells floats from Decimals and accepts NaN
+    assert repr(result.tolist()) == repr(expected)
+    # The array may belong to the user
+    assert isinstance(array.flat[0], Decimal)
+
+
+@pytest.mark.parametrize('obj', [
+    [1, 2.5, 'a', None, True],
+    [dt.date(2024, 1, 1), [1, 2]],
+    {'a': [1, 2], 'b': {'c': 'd'}},
+    (1, 'a'),
+    np.array([1.5, 2.5]),
+    np.array([1, 'a', None], dtype=object),
+    np.array([dt.date(2024, 1, 1)], dtype=object),
+    None,
+])
+def test_decimals_to_floats_does_not_copy_without_decimals(obj):
+    assert util.decimals_to_floats(obj) is obj
 
 
 def test_cancel_task_from_other_thread_cancels_on_loop():

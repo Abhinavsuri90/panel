@@ -11,7 +11,7 @@ from bokeh.core.serialization import Serializer
 from bokeh.models import CustomJS
 from pyviz_comms import JupyterComm
 
-from ..util import lazy_load
+from ..util import decimals_to_floats, lazy_load
 from ..viewable import Viewable, _added_subtrees
 from .base import ModelPane
 
@@ -120,13 +120,12 @@ class ECharts(ModelPane):
         data = props['data'] or {}
         if not isinstance(data, dict):
             w, h = data.width, data.height
-            props['data'] = data = self._serialize(data.get_options())
+            data = self._serialize(data.get_options())
             if not self.height and h:
                 props['height'] = int(h.replace('px', ''))
             if not self.width and w:
                 props['width'] = int(w.replace('px', ''))
-        else:
-            props['data'] = data
+        props['data'] = data = decimals_to_floats(data)
         if data.get('responsive'):
             props['sizing_mode'] = 'stretch_both'
         return props

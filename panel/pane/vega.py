@@ -11,7 +11,7 @@ import param
 from bokeh.models import ColumnDataSource
 from pyviz_comms import JupyterComm
 
-from ..util import lazy_load
+from ..util import decimals_to_floats, lazy_load
 from .base import ModelPane
 from .image import PDF, SVG, Image
 from .markup import HTML, JSON
@@ -38,7 +38,7 @@ def ds_as_cds(dataset):
         df = None
     if isinstance(df, (nw.DataFrame, nw.LazyFrame)):
         df = df.collect() if isinstance(df, nw.LazyFrame) else df
-        return {name: df[name].to_numpy() for name in df.columns}
+        return {name: decimals_to_floats(df[name].to_numpy()) for name in df.columns}
 
     if len(dataset) == 0:
         return {}
@@ -49,7 +49,7 @@ def ds_as_cds(dataset):
     for item in dataset:
         for k in keys:
             data[k].append(item.get(k))
-    data = {k: np.asarray(v) for k, v in data.items()}
+    data = {k: decimals_to_floats(np.asarray(v)) for k, v in data.items()}
     return data
 
 def _is_dt_like(v):
@@ -368,7 +368,7 @@ class Vega(ModelPane):
                 f'Unsupported format {fmt!r}. Must be one of '
                 f"'png', 'jpeg', 'svg', 'pdf', 'html', or 'url'."
             )
-        result = func(spec, **kwargs)
+        result = func(decimals_to_floats(spec), **kwargs)
         if as_pane:
             params = {'width': self.width, 'height': self.height, 'sizing_mode': self.sizing_mode}
             if fmt_lower == 'svg':
@@ -435,6 +435,7 @@ class Vega(ModelPane):
         data = props['data']
         if data is not None:
             sources = self._get_sources(data, sources)
+            data = decimals_to_floats(data)
         if self.sizing_mode and data:
             if 'both' in self.sizing_mode:
                 if 'width' in data:

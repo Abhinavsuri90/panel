@@ -1,3 +1,7 @@
+from decimal import Decimal
+
+import pytest
+
 from panel.layout import Row
 from panel.pane import ECharts, Markdown
 
@@ -19,6 +23,27 @@ def test_echart(document, comm):
     echart = ECharts(ECHART, width=500, height=500)
     model = echart.get_root(document, comm)
     assert model.data == ECHART
+
+def test_echart_decimal_values(document, comm):
+    def chart(*numbers):
+        return dict(ECHART, series=[{'data': [Decimal(n) for n in numbers], 'type': 'line'}])
+
+    echart = ECharts(chart('1.5', '2'), width=500, height=500)
+    model = echart.get_root(document, comm)
+    assert repr(model.data['series'][0]['data']) == '[1.5, 2.0]'
+
+    echart.object = new = chart('3.5')
+    assert repr(model.data['series'][0]['data']) == '[3.5]'
+    # The dict of the user keeps the exact values
+    assert isinstance(new['series'][0]['data'][0], Decimal)
+
+def test_pyecharts_decimal_values(document, comm):
+    charts = pytest.importorskip('pyecharts.charts')
+    bar = charts.Bar().add_xaxis(['a', 'b']).add_yaxis('s', [Decimal('1.5'), Decimal('2')])
+
+    model = ECharts(bar).get_root(document, comm)
+
+    assert repr(model.data['series'][0]['data']) == '[1.5, 2.0]'
 
 def test_echart_event(document, comm):
     echart = ECharts(ECHART, width=500, height=500)

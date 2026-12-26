@@ -1,6 +1,7 @@
 import sys
 
 from copy import deepcopy
+from decimal import Decimal
 from unittest.mock import patch
 
 import pytest
@@ -477,6 +478,36 @@ def test_vega_can_support_datasets_with_pandas(document, comm):
     pane.get_root(document, comm=comm)
 
 
+DECIMAL_RECORDS = [{'x': 'A', 'y': Decimal('1.5')}, {'x': 'B', 'y': Decimal('2')}]
+
+
+@pytest.mark.parametrize('backend', ['records', 'pandas', 'polars'])
+def test_vega_decimal_data(document, comm, backend):
+    values = DECIMAL_RECORDS
+    if backend != 'records':
+        values = pytest.importorskip(backend).DataFrame(values)
+
+    model = Vega(dict(vega_example, data={'values': values})).get_root(document, comm=comm)
+
+    y = model.data_sources['data'].data['y']
+    assert y.dtype == 'float64'
+    assert y.tolist() == [1.5, 2]
+
+
+def test_vega_decimal_spec(document, comm):
+    domain = [Decimal('0'), Decimal('2.5')]
+    spec = dict(vega_example, encoding={
+        'y': {'type': 'quantitative', 'field': 'y', 'scale': {'domain': domain}}
+    })
+
+    model = Vega(spec).get_root(document, comm=comm)
+
+    rendered = model.data['encoding']['y']['scale']['domain']
+    assert rendered == [0, 2.5]
+    assert {type(v) for v in rendered} == {float}
+    assert spec['encoding']['y']['scale']['domain'] is domain
+
+
 class TestVegaExport:
     """Tests for Vega.export() method."""
 
@@ -491,6 +522,16 @@ class TestVegaExport:
         with patch.dict(sys.modules, {'vl_convert': None}):
             with pytest.raises(ImportError, match='vl-convert-python is required'):
                 pane.export('png')
+
+    @pytest.mark.parametrize('as_frame', [False, True], ids=['records', 'pandas'])
+    def test_export_decimal_data(self, vl_convert, as_frame):
+        """Test that Decimal values are exported like the same floats."""
+        def export(records):
+            values = pd.DataFrame(records) if as_frame else records
+            return Vega(dict(vega_example, data={'values': values})).export('svg')
+
+        floats = [dict(r, y=float(r['y'])) for r in DECIMAL_RECORDS]
+        assert export(DECIMAL_RECORDS) == export(floats)
 
     def test_export_with_dict_spec(self, vl_convert):
         """Test export with a dict specification."""

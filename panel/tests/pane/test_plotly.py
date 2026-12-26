@@ -1,5 +1,7 @@
 import datetime as dt
 
+from decimal import Decimal
+
 import pytest
 
 try:
@@ -444,3 +446,53 @@ def test_plotly_batch_update_unchanged_marker_color_serializable(document, comm,
     assert data['marker.color'][:2] == ['_undefined_'] * 2
     assert data['marker.color'][2] == (['red'] * 3 if per_point else 'orange')
     Serializer().encode(model.restyle)
+
+
+@plotly_available
+@pytest.mark.parametrize('as_array', [False, True], ids=['list', 'array'])
+def test_plotly_decimal_trace(document, comm, as_array):
+    def values(*numbers):
+        decimals = [Decimal(n) for n in numbers]
+        return np.array(decimals, dtype=object) if as_array else decimals
+
+    def rendered(model):
+        y = model.data_sources[0].data['y'][0] if as_array else model.data[0]['y']
+        return list(y), {type(v) for v in np.asarray(y).tolist()}
+
+    pane = Plotly(go.Figure(go.Bar(x=['a', 'b'], y=values('1.5', '2'))))
+    model = pane.get_root(document, comm)
+    assert rendered(model) == ([1.5, 2], {float})
+
+    pane.object = go.Figure(go.Bar(x=['a', 'b'], y=values('3.5', '4')))
+    assert rendered(model) == ([3.5, 4], {float})
+
+
+@plotly_available
+def test_plotly_decimal_layout(document, comm):
+    fig = go.Figure(go.Indicator(value=Decimal('1.5')), layout={
+        'yaxis': {'range': [Decimal('0'), Decimal('2.5')]},
+        'shapes': [{'type': 'line', 'y0': Decimal('1.5'), 'y1': Decimal('1.5')}],
+    })
+
+    model = Plotly(fig).get_root(document, comm)
+
+    numbers = [model.data[0]['value'], *model.layout['yaxis']['range'], model.layout['shapes'][0]['y0']]
+    assert numbers == [1.5, 0, 2.5, 1.5]
+    assert {type(n) for n in numbers} == {float}
+
+
+@plotly_available
+def test_plotly_decimal_figure_update(document, comm):
+    fig = go.Figure(go.Bar(x=['a', 'b'], y=[1, 2]))
+    pane = Plotly(fig)
+    model = pane.get_root(document, comm)
+
+    with fig.batch_update():
+        fig.data[0].y = [Decimal('1.5'), Decimal('2')]
+        fig.layout.yaxis.range = [Decimal('0'), Decimal('2.5')]
+
+    y, yrange = model.restyle['data']['y'][0], model.relayout['yaxis.range']
+    assert [*y, *yrange] == [1.5, 2, 0, 2.5]
+    assert {type(n) for n in (*y, *yrange)} == {float}
+    # The figure keeps the exact values
+    assert {type(n) for n in fig.data[0].y} == {Decimal}

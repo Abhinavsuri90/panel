@@ -1,6 +1,8 @@
 import datetime as dt
 import time
 
+from decimal import Decimal
+
 import pytest
 
 pytest.importorskip("playwright")
@@ -80,6 +82,17 @@ def test_plotly_no_console_errors(page, plotly_2d_plot):
 
     assert [msg for msg in msgs if msg.type == 'error' and 'favicon' not in msg.location['url']] == []
 
+
+
+def test_plotly_decimal_values(page):
+    fig = go.Figure(go.Bar(x=['a', 'b'], y=[Decimal('10.5'), Decimal('9')], texttemplate='%{y}'))
+    pane = Plotly(fig)
+
+    serve_component(page, pane)
+    expect(page.locator('.bartext')).to_have_text(['10.5', '9'])
+
+    fig.update_traces(y=[Decimal('7.5'), Decimal('9')])
+    expect(page.locator('.bartext')).to_have_text(['7.5', '9'])
 
 
 def test_plotly_2d_plot(page, plotly_2d_plot):

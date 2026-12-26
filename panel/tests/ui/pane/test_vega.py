@@ -1,3 +1,5 @@
+from decimal import Decimal
+
 import pytest
 
 pytest.importorskip("playwright")
@@ -43,6 +45,13 @@ def test_vega_no_console_errors(page):
     page.wait_for_timeout(1000)
 
     assert [msg for msg in msgs if msg.type == 'error' and 'favicon' not in msg.location['url']] == []
+
+def test_vega_decimal_values(page):
+    values = [{'x': 'A', 'y': Decimal('10.5')}, {'x': 'B', 'y': Decimal('9')}]
+
+    serve_component(page, Vega(dict(vega_example, data={'values': values})))
+
+    expect(page.locator('.vega-embed path[aria-label="x: A; y: 10.5"]')).to_have_count(1)
 
 def test_vega_update_inline_data(page):
     """

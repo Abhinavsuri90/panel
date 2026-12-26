@@ -23,6 +23,7 @@ import weakref
 from collections import OrderedDict, defaultdict
 from collections.abc import MutableMapping, MutableSequence
 from datetime import datetime
+from decimal import Decimal
 from functools import lru_cache, partial
 from html import escape  # noqa
 from importlib import import_module
@@ -605,6 +606,44 @@ def try_datetime64_to_datetime(value):
     if isinstance(value, np.datetime64):
         value = value.astype('datetime64[ms]').astype(datetime)
     return value
+
+
+def decimals_to_floats(obj: t.Any) -> t.Any:
+    """
+    Replaces the Decimal values in nested dicts, lists, tuples and object
+    arrays with floats, since Bokeh cannot serialize them.
+
+    Containers without Decimal values are returned as they are, the
+    others are copied.
+    """
+    if isinstance(obj, Decimal):
+        return float(obj)
+    elif isinstance(obj, dict):
+        items = {k: decimals_to_floats(v) for k, v in obj.items()}
+        return items if any(items[k] is not v for k, v in obj.items()) else obj
+    elif isinstance(obj, np.ndarray):
+        if obj.dtype.kind != 'O':
+            return obj
+        types = set(map(type, obj.flat))
+        if types == {Decimal}:
+            return obj.astype(float)
+    elif isinstance(obj, (list, tuple)):
+        types = set(map(type, obj))
+    else:
+        return obj
+
+    # Looking at the types first keeps long columns fast
+    if types <= {bool, float, int, str, type(None)}:
+        return obj
+    old = list(obj.flat) if isinstance(obj, np.ndarray) else obj
+    new = [decimals_to_floats(v) for v in old]
+    if all(n is o for n, o in zip(new, old)):
+        return obj
+    elif isinstance(obj, np.ndarray):
+        array = np.empty(len(new), dtype=object)
+        array[:] = new
+        return array.reshape(obj.shape)
+    return tuple(new) if isinstance(obj, tuple) else new
 
 
 async def to_async_gen(sync_gen):

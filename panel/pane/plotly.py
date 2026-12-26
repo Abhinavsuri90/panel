@@ -13,7 +13,7 @@ import param
 from bokeh.models import ColumnDataSource
 from pyviz_comms import JupyterComm
 
-from ..util import lazy_load, try_datetime64_to_datetime
+from ..util import decimals_to_floats, lazy_load, try_datetime64_to_datetime
 from ..util.checks import datetime_types, isdatetime
 from ..viewable import Layoutable
 from .base import ModelPane
@@ -266,6 +266,7 @@ class Plotly(ModelPane):
             msg['restyle'] = {
                 'data': self._encode_undefined(restyle_data), 'traces': trace_indexes
             }
+        msg = decimals_to_floats(msg)
         for ref, (m, _) in self._models.copy().items():
             self._apply_update([], msg, m, ref)
 
@@ -328,6 +329,7 @@ class Plotly(ModelPane):
         """Wraps around to_plotly_json and applies necessary fixes.
 
         For #382: Map datetime elements to strings.
+        Map Decimal elements to floats, as plotly does.
         """
         layout = dict(fig._layout)
         data = [cls._convert_trace(trace) for trace in fig._data]
@@ -337,7 +339,7 @@ class Plotly(ModelPane):
             ]
         # Frames bypass the ColumnDataSource conversions for arrays and dates.
         frames = [json.loads(frame.to_json()) for frame in fig.frames]
-        return {'data': data, 'layout': layout, 'frames': frames}
+        return decimals_to_floats({'data': data, 'layout': layout, 'frames': frames})
 
     def _init_params(self):
         viewport_params = [p for p in self.param if 'viewport' in p]

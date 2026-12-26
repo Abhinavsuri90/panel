@@ -1,3 +1,5 @@
+from decimal import Decimal
+
 import pytest
 
 pytest.importorskip("playwright")
@@ -52,3 +54,15 @@ def test_pyecharts_with_jscode(page):
 
     for v in data:
         expect(page.locator(f'text:has-text("{int(v["percent"]*100)}%")')).to_have_count(1)
+
+
+def test_echarts_decimal_values(page):
+    pane = ECharts({
+        'xAxis': {'data': ['a', 'b']},
+        'yAxis': {},
+        'series': [{'type': 'bar', 'data': [Decimal('10.5'), Decimal('9')], 'label': {'show': True}}],
+    }, renderer='svg', width=400, height=300)
+
+    serve_component(page, pane)
+
+    expect(page.locator('text:text-is("10.5")')).to_have_count(1)
