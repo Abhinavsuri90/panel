@@ -33,7 +33,9 @@ from ..models import (
     DatetimePicker as _bkDatetimePicker, TextAreaInput as _bkTextAreaInput,
     TextInput as _BkTextInput, TimePicker as _BkTimePicker,
 )
-from ..util import lazy_load, param_reprs, try_datetime64_to_datetime
+from ..util import (
+    is_nat, lazy_load, param_reprs, try_datetime64_to_datetime,
+)
 from .base import CompositeWidget, Widget
 
 if t.TYPE_CHECKING:
@@ -571,7 +573,9 @@ class DatePicker(Widget):
             params['enabled_dates'] = options
         if 'value' in params:
             value = try_datetime64_to_datetime(params['value'])
-            if hasattr(value, "date"):
+            if is_nat(value):
+                value = None
+            elif hasattr(value, "date"):
                 value = value.date()
             params["value"] = value
         super().__init__(**params)
@@ -739,7 +743,7 @@ class _DatetimePickerBase(Widget):
         self._update_value_bounds()
 
     def _convert_to_datetime(self, v):
-        if v is None:
+        if v is None or is_nat(v):
             return
 
         if isinstance(v, Iterable) and not isinstance(v, str):
@@ -788,6 +792,15 @@ class _DatetimePickerBase(Widget):
         return props
 
 
+class _Datetime(param.Date):
+
+    __slots__ = ()
+
+    def _validate(self, val):
+        # A missing date is neither before start nor after end
+        super()._validate(None if is_nat(val) else val)
+
+
 class DatetimePicker(_DatetimePickerBase):
     """
     The `DatetimePicker` allows selecting selecting a `datetime` value using a
@@ -805,7 +818,7 @@ class DatetimePicker(_DatetimePickerBase):
     """
 
 
-    value = param.Date(default=None)
+    value = _Datetime(default=None)
 
     mode = param.String('single', constant=True, doc="""
         The mode of the datetime picker, which is always 'single' for this widget.""")
@@ -1435,7 +1448,7 @@ class DatetimeInput(LiteralInput):
         self._validate(None)
 
     def _validate(self, event):
-        new = self.value
+        new = None if is_nat(self.value) else self.value
         if new is not None and ((self.start is not None and self.start > new) or
                                 (self.end is not None and self.end < new)):
             value = datetime.strftime(new, self.format)
@@ -1476,7 +1489,7 @@ class DatetimeInput(LiteralInput):
         props = Widget._process_param_change(self, params)
         if 'value' in props:
             value = props['value']
-            if value is None:
+            if value is None or is_nat(value):
                 value = ''
             else:
                 value = datetime.strftime(props['value'], self.format)

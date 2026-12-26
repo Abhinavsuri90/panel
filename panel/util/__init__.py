@@ -39,8 +39,8 @@ from bokeh.model import Model
 from packaging.version import Version
 
 from .checks import (  # noqa
-    datetime_types, is_dataframe, is_holoviews, is_number, is_parameterized,
-    is_series, isdatetime, isfile, isIn, isurl,
+    datetime_types, is_dataframe, is_holoviews, is_nat, is_number,
+    is_parameterized, is_series, isdatetime, isfile, isIn, isurl,
 )
 from .parameters import (  # noqa
     edit_readonly, extract_dependencies, get_method_owner,

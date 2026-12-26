@@ -5,6 +5,7 @@ from io import StringIO
 from pathlib import Path
 
 import numpy as np
+import pandas as pd
 import param
 import pytest
 
@@ -18,6 +19,10 @@ from panel.widgets import (
     DatetimeInput, DatetimePicker, DatetimeRangeInput, DatetimeRangePicker,
     DatetimeRangeSlider, FileInput, FloatInput, IntInput, LiteralInput,
     PasswordInput, StaticText, TextAreaInput, TextInput, TimePicker,
+)
+
+MISSING_DATES = pytest.mark.parametrize(
+    'missing', [pd.NaT, np.datetime64('NaT')], ids=['pandas', 'numpy']
 )
 
 
@@ -63,6 +68,16 @@ def test_date_picker(document, comm):
 
     date_picker.value = date(2018, 9, 4)
     assert widget.value == '2018-09-04'
+
+
+@MISSING_DATES
+def test_date_picker_init_missing_date(document, comm, missing):
+    date_picker = DatePicker(value=missing)
+
+    widget = date_picker.get_root(document, comm=comm)
+
+    assert date_picker.value is None
+    assert widget.value is None
 
 
 def test_date_picker_options(document, comm):
@@ -145,6 +160,48 @@ def test_datetime_picker(document, comm):
     # Check end value
     with pytest.raises(ValueError):
         datetime_picker._process_events({'value': '2018-09-10 00:00:01'})
+
+
+@MISSING_DATES
+def test_datetime_picker_init_missing_date(document, comm, missing):
+    datetime_picker = DatetimePicker(
+        value=missing, start=datetime(2018, 9, 1), end=datetime(2018, 9, 10)
+    )
+
+    widget = datetime_picker.get_root(document, comm=comm)
+
+    assert datetime_picker.value is missing
+    assert widget.value is None
+
+
+@MISSING_DATES
+def test_datetime_picker_set_missing_date(document, comm, missing):
+    datetime_picker = DatetimePicker(
+        value=datetime(2018, 9, 2), start=datetime(2018, 9, 1), end=datetime(2018, 9, 10)
+    )
+    widget = datetime_picker.get_root(document, comm=comm)
+
+    datetime_picker.value = missing
+    assert datetime_picker.value is missing
+    assert widget.value is None
+
+    datetime_picker._process_events({'value': '2018-09-03 03:00:01'})
+    assert pd.Timestamp(datetime_picker.value) == datetime(2018, 9, 3, 3, 0, 1)
+
+    # The limits still apply to real dates
+    with pytest.raises(ValueError, match='must be at most'):
+        datetime_picker.value = datetime(2018, 9, 11)
+
+
+@MISSING_DATES
+def test_datetime_picker_missing_limits(document, comm, missing):
+    datetime_picker = DatetimePicker(value=datetime(2018, 9, 2), start=missing, end=missing)
+
+    widget = datetime_picker.get_root(document, comm=comm)
+
+    assert widget.value == '2018-09-02 00:00:00'
+    assert widget.min_date is None
+    assert widget.max_date is None
 
 
 def test_datetime_picker_options(document, comm):
@@ -640,6 +697,23 @@ def test_datetime_input(document, comm):
         dt_input.value = datetime(2017, 12, 30)
 
 
+@MISSING_DATES
+def test_datetime_input_missing_date(document, comm, missing):
+    dt_input = DatetimeInput(
+        value=missing, start=datetime(2017, 12, 31), end=datetime(2018, 1, 10)
+    )
+    widget = dt_input.get_root(document, comm=comm)
+    assert dt_input.value is missing
+    assert widget.value == ''
+
+    dt_input._process_events({'value': '2018-01-02 00:00:01'})
+    assert dt_input.value == datetime(2018, 1, 2, 0, 0, 1)
+
+    dt_input.value = missing
+    assert dt_input.value is missing
+    assert widget.value == ''
+
+
 @pytest.mark.parametrize('bounds, value, message', [
     ({'start': datetime(2020, 1, 1)}, datetime(2019, 1, 1), 'on or after 2020-01-01 00:00:00'),
     ({'end': datetime(2022, 1, 1)}, datetime(2023, 1, 1), 'on or before 2022-01-01 00:00:00'),
@@ -697,6 +771,15 @@ def test_datetime_range_input(document, comm):
     dt_input._start._process_events({'value': '2018-01-01 00:00:00'})
     assert dt_input.value == (datetime(2018, 1, 1), datetime(2018, 1, 3))
     assert label.text == '<b>Datetime</b>: '
+
+
+def test_datetime_range_input_missing_date(document, comm):
+    dt_input = DatetimeRangeInput(value=(datetime(2018, 1, 1), pd.NaT))
+
+    _, start, end = dt_input.get_root(document, comm=comm).children
+
+    assert start.value == '2018-01-01 00:00:00'
+    assert end.value == ''
 
 
 @pytest.mark.parametrize('bounds', [

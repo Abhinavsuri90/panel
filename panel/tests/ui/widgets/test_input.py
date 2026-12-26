@@ -3,6 +3,7 @@ import datetime
 from pathlib import Path
 
 import numpy as np
+import pandas as pd
 import pytest
 
 import panel as pn
@@ -628,6 +629,22 @@ def test_datetimepicker_remove_value(page, datetime_start_end):
     datetime_picker.press("Escape")
 
     wait_until(lambda: datetime_picker_widget.value is None, page)
+
+
+def test_datetimepicker_set_missing_date(page, datetime_start_end):
+    start, end, _ = datetime_start_end
+    datetime_picker_widget = DatetimePicker(value=start, start=start, end=end)
+
+    serve_component(page, datetime_picker_widget)
+
+    datetime_picker = page.locator('.flatpickr-input')
+    expect(datetime_picker).to_have_value('2021-03-02 00:00:00')
+
+    datetime_picker_widget.value = pd.NaT
+    expect(datetime_picker).to_have_value('')
+
+    datetime_picker_widget.value = end
+    expect(datetime_picker).to_have_value('2021-03-03 00:00:00')
 
 
 def test_datetime_picker_start_end_datetime64(page):

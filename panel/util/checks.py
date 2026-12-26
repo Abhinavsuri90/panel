@@ -17,6 +17,7 @@ __all__ = (
     "datetime_types",
     "is_dataframe",
     "is_holoviews",
+    "is_nat",
     "is_number",
     "is_parameterized",
     "is_series",
@@ -125,6 +126,14 @@ def isdatetime(value) -> bool:
         return bool(value) and all(isinstance(d, datetime_types) for d in value)
     else:
         return isinstance(value, datetime_types)
+
+
+def is_nat(value: t.Any) -> bool:
+    """
+    Whether the scalar is a missing date, i.e. pd.NaT or np.datetime64('NaT').
+    """
+    # Only a missing date is not equal to itself
+    return isinstance(value, datetime_types) and bool(value != value)
 
 
 def is_number(s: t.Any) -> bool:

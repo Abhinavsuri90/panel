@@ -420,6 +420,23 @@ def test_datetime_range_slider(document, comm):
         assert widget.value == (1613088000000, 1620777600000)
 
 
+@pytest.mark.parametrize('missing', [None, pd.NaT, np.datetime64('NaT')], ids=['none', 'pandas', 'numpy'])
+@pytest.mark.parametrize('widget_cls', [DateSlider, DatetimeSlider])
+def test_date_slider_missing_date_shown_at_start(document, comm, widget_cls, missing):
+    start = datetime(2018, 9, 1)
+    slider = widget_cls(value=missing, start=start, end=datetime(2018, 9, 10))
+    widget = slider.get_root(document, comm=comm)
+    assert slider.value is missing
+    assert widget.value == widget.start
+
+    slider.value = datetime(2018, 9, 4)
+    assert widget.value > widget.start
+
+    slider.value = missing
+    assert slider.value is missing
+    assert widget.value == widget.start
+
+
 def test_date_range_slider_value_none():
     date_slider = DateRangeSlider(
         start=date(2020, 1, 1),

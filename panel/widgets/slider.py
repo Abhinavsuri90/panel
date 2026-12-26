@@ -30,8 +30,8 @@ from ..io.resources import CDN_DIST
 from ..layout import Column, Row
 from ..models.datetime_slider import DatetimeSlider as _BkDatetimeSlider
 from ..util import (
-    datetime_as_utctimestamp, edit_readonly, param_reprs, value_as_date,
-    value_as_datetime,
+    datetime_as_utctimestamp, edit_readonly, is_nat, param_reprs,
+    value_as_date, value_as_datetime,
 )
 from ..viewable import Layoutable
 from ..widgets import FloatInput, IntInput
@@ -270,7 +270,8 @@ class DateSlider(_SliderBase):
     value = param.Date(default=None, doc="""
         The selected date value of the slider. Updated when the slider
         handle is dragged. Supports datetime.datetime, datetime.date
-        or np.datetime64 types.""")
+        or np.datetime64 types. If the date is missing (None or NaT)
+        the handle is shown at the start.""")
 
     value_throttled = param.Date(default=None, constant=True, doc="""
         The value of the slider. Updated when the slider handle is released.""")
@@ -306,12 +307,22 @@ class DateSlider(_SliderBase):
             params['value'] = params.get('start', self.start)
         super().__init__(**params)
 
+    def _init_params(self) -> dict[str, t.Any]:
+        params = super()._init_params()
+        # None values are left out, but the slider can't render without a value
+        if 'value' not in params and 'start' in params:
+            params['value'] = params['start']
+        return params
+
     def _process_param_change(self, params: dict[str, t.Any]) -> dict[str, t.Any]:
         props = super()._process_param_change(params)
         for key in ('value', 'start', 'end'):
             if key not in props:
                 continue
             value = props[key]
+            if key == 'value' and (value is None or is_nat(value)):
+                # A slider can't be empty, so the handle waits at the start
+                value = self.start
             if isinstance(value, dt.datetime):
                 value = datetime_as_utctimestamp(value)
             props[key] = value

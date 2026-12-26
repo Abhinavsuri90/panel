@@ -28,7 +28,7 @@ from panel.reactive import Reactive
 from panel.tests.util import mpl_available
 from panel.util import (
     abbreviated_repr, edit_readonly, extract_dependencies, get_method_owner,
-    isdatetime, lazy_load, parse_query, parse_timedelta, splice_diff,
+    is_nat, isdatetime, lazy_load, parse_query, parse_timedelta, splice_diff,
     styler_update, suffix_length, utf16_offset,
 )
 
@@ -518,6 +518,22 @@ def test_cancel_task_from_other_thread_cancels_on_loop():
 
 async def _create_sleeping_task():
     return asyncio.get_running_loop().create_task(asyncio.sleep(10))
+
+
+@pytest.mark.parametrize('value, expected', [
+    (pd.NaT, True),
+    (np.datetime64('NaT'), True),
+    (pd.Timestamp('2024-01-01'), False),
+    (np.datetime64('2024-01-01'), False),
+    (dt.date(2024, 1, 1), False),
+    (None, False),
+    (float('nan'), False),
+    (np.timedelta64('NaT'), False),
+    ((pd.NaT, pd.NaT), False),
+    ('NaT', False),
+])
+def test_is_nat(value, expected):
+    assert is_nat(value) is expected
 
 
 def test_isdatetime_empty_and_nonempty_lists():
