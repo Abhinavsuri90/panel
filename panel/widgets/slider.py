@@ -309,9 +309,9 @@ class DateSlider(_SliderBase):
 
     def _init_params(self) -> dict[str, t.Any]:
         params = super()._init_params()
-        # None values are left out, but the slider can't render without a value
-        if 'value' not in params and 'start' in params:
-            params['value'] = params['start']
+        if 'start' in params:
+            # None values are left out, but the slider can't render without a value
+            params.setdefault('value', None)
         return params
 
     def _process_param_change(self, params: dict[str, t.Any]) -> dict[str, t.Any]:
